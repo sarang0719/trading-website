@@ -4,7 +4,7 @@ const windows = [1, 3, 5, 10, 20];
 export const minimumOtcCandles = 20 + warmup + 2;
 export const maxOtcCsvBytes = 5_000_000;
 
-type Candle = { timestamp: number; close: number };
+export type Candle = { timestamp: number; close: number; ohlc?: { open: number; high: number; low: number } };
 
 export function parseQuotexCandles(csv: string): Candle[] {
   const lines = csv.trim().split(/\r?\n/);
@@ -17,6 +17,8 @@ export function parseQuotexCandles(csv: string): Candle[] {
   if (timeColumn < 0 || closeColumn < 0) throw new Error("The CSV must include timestamp and close columns.");
   if (lines.length < minimumOtcCandles) throw new Error(`Upload at least ${minimumOtcCandles} consecutive candles.`);
 
+  const [openIndex, highIndex, lowIndex] = ["open", "high", "low"].map(name => header.indexOf(name));
+  const hasOhlc = Math.min(openIndex, highIndex, lowIndex) >= 0;
   const candles: Candle[] = [];
   for (let i = 0; i < lines.length; i++) {
     const row = fields(lines[i]);
@@ -32,7 +34,15 @@ export function parseQuotexCandles(csv: string): Candle[] {
     if (i > 0 && timestamp - candles[i - 1].timestamp !== minute) {
       throw new Error(`Expected consecutive 1-minute candles in ascending order on CSV line ${i + 2}.`);
     }
-    candles.push({ timestamp, close });
+    const candle: Candle = { timestamp, close };
+    if (hasOhlc) {
+      const [open, high, low] = [openIndex, highIndex, lowIndex].map(index => Number(row[index]));
+      if ([open, high, low].every(price => Number.isFinite(price) && price > 0) &&
+          high >= Math.max(open, close) && low <= Math.min(open, close)) {
+        candle.ohlc = { open, high, low };
+      }
+    }
+    candles.push(candle);
   }
   if (candles[candles.length - 1].timestamp > Date.now()) {
     throw new Error("The last candle close time is in the future.");

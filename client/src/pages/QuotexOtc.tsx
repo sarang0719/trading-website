@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from "react";
+import QuotexPriceChart from "@/components/QuotexPriceChart";
+import type { Candle } from "@/lib/quotex-otc";
 import AppShell from "@/components/AppShell";
 import Seo from "@/components/Seo";
 import { Button } from "@/components/ui/button";
@@ -10,6 +12,7 @@ const percent = (value: number) => (value * 100).toFixed(1) + "%";
 export default function QuotexOtc() {
   const [file, setFile] = useState<File>();
   const [payout, setPayout] = useState("88");
+  const [chart, setChart] = useState<{ candles: Candle[]; source: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ReturnType<typeof forecastQuotex>>();
@@ -17,6 +20,7 @@ export default function QuotexOtc() {
   async function analyze(event: FormEvent) {
     event.preventDefault();
     setError("");
+    setChart(undefined);
     setResult(undefined);
     if (file && file.size > maxOtcCsvBytes) {
       setError("Choose a CSV no larger than 5 MB.");
@@ -33,7 +37,9 @@ export default function QuotexOtc() {
         if (!response.ok || typeof payload.csv !== "string") throw Error(payload.message || "NexDeve is unavailable.");
         csv = payload.csv;
       }
-      setResult(forecastQuotex(parseQuotexCandles(csv), Number(payout) / 100));
+      const candles = parseQuotexCandles(csv);
+      setChart({ candles, source: file?.name ?? "NexDeve" });
+      setResult(forecastQuotex(candles, Number(payout) / 100));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read candle history.");
     } finally {
@@ -48,6 +54,7 @@ export default function QuotexOtc() {
   return (
     <AppShell title="Quotex Bitcoin (OTC)" subtitle="One-minute forecasts and paper backtesting">
       <Seo title="Quotex Bitcoin (OTC)" description="Evaluate one-minute direction forecasts on Quotex candle history." />
+      <QuotexPriceChart history={chart} />
       <div className="grid max-w-4xl gap-5 md:grid-cols-2">
         <form onSubmit={analyze} className="space-y-4 rounded-2xl border bg-card p-5">
           <h2 className="text-lg font-semibold">Candle history</h2>
@@ -59,7 +66,7 @@ export default function QuotexOtc() {
           <label className="block space-y-1 text-sm">
             <span>Quotex candle CSV</span>
             <Input type="file" accept=".csv,text/csv" disabled={busy}
-              onChange={event => { setFile(event.target.files?.[0]); setResult(undefined); setError(""); }} />
+              onChange={event => { setFile(event.target.files?.[0]); setChart(undefined); setResult(undefined); setError(""); }} />
           </label>
           <label className="block space-y-1 text-sm">
             <span>Net payout on a win (%)</span>
