@@ -1,0 +1,181 @@
+{
+  "model_type": "xgboost",
+  "params": {
+    "n_estimators": 448,
+    "max_depth": 4,
+    "learning_rate": 0.035216463559455756,
+    "subsample": 0.7457210195175253,
+    "colsample_bytree": 0.8465367934610128,
+    "min_child_weight": 55,
+    "reg_alpha": 2.253283023023829,
+    "reg_lambda": 3.9608961309549158,
+    "objective": "multi:softprob",
+    "num_class": 3,
+    "eval_metric": "mlogloss",
+    "early_stopping_rounds": 35,
+    "tree_method": "hist",
+    "random_state": 42,
+    "n_jobs": 1
+  },
+  "feature_columns": [
+    "atr_pct",
+    "atr_expansion",
+    "adx_14",
+    "plus_di",
+    "minus_di",
+    "supertrend_dir",
+    "dist_ema_9_atr",
+    "dist_ema_20_atr",
+    "dist_ema_50_atr",
+    "dist_ema_100_atr",
+    "dist_ema_200_atr",
+    "ema_9_20_spread_atr",
+    "ema_20_50_spread_atr",
+    "ema_20_slope_atr",
+    "ema_50_slope_atr",
+    "rsi_7",
+    "rsi_14",
+    "macd_atr",
+    "macd_signal_atr",
+    "macd_hist_atr",
+    "stoch_k",
+    "stoch_d",
+    "roc_5",
+    "roc_10",
+    "bb_upper_dist_atr",
+    "bb_lower_dist_atr",
+    "bb_width",
+    "bb_pct_b",
+    "rolling_std_20_pct",
+    "realized_vol_10",
+    "realized_vol_30",
+    "body_size_atr",
+    "abs_body_ratio",
+    "upper_wick_ratio",
+    "lower_wick_ratio",
+    "candle_range_atr",
+    "clv",
+    "pct_return_1",
+    "pct_return_3",
+    "log_return_1",
+    "prev_return_1",
+    "prev_return_2",
+    "consecutive_candles",
+    "tick_volume_norm",
+    "relative_volume",
+    "volume_change",
+    "dist_swing_high_atr",
+    "dist_swing_low_atr",
+    "resistance_zone_dist_atr",
+    "support_zone_dist_atr",
+    "breakout_up",
+    "breakout_down",
+    "trend_strength",
+    "hh_ll_state",
+    "hour_utc",
+    "hour_sin",
+    "hour_cos",
+    "day_of_week",
+    "trading_session",
+    "spread_bps",
+    "spread_to_atr",
+    "est_tx_cost_bps",
+    "tf_1m_trend",
+    "tf_5m_trend",
+    "tf_5m_ema_slope",
+    "tf_5m_rsi",
+    "tf_15m_trend",
+    "tf_15m_ema_slope",
+    "tf_15m_rsi",
+    "tf_1h_trend",
+    "tf_1h_ema_slope",
+    "tf_1h_rsi",
+    "mtf_trend_confluence",
+    "market_regime_id",
+    "regime_is_tradeable",
+    "regime_is_high_vol",
+    "regime_is_sideways"
+  ],
+  "top_features": [
+    {
+      "feature": "atr_pct",
+      "importance": 0.176576
+    },
+    {
+      "feature": "spread_to_atr",
+      "importance": 0.080691
+    },
+    {
+      "feature": "realized_vol_30",
+      "importance": 0.02159
+    },
+    {
+      "feature": "tf_1m_trend",
+      "importance": 0.020099
+    },
+    {
+      "feature": "tf_5m_trend",
+      "importance": 0.017604
+    },
+    {
+      "feature": "mtf_trend_confluence",
+      "importance": 0.016236
+    },
+    {
+      "feature": "atr_expansion",
+      "importance": 0.015905
+    },
+    {
+      "feature": "est_tx_cost_bps",
+      "importance": 0.014809
+    },
+    {
+      "feature": "tf_1h_ema_slope",
+      "importance": 0.01473
+    },
+    {
+      "feature": "trend_strength",
+      "importance": 0.01434
+    },
+    {
+      "feature": "rolling_std_20_pct",
+      "importance": 0.014146
+    },
+    {
+      "feature": "spread_bps",
+      "importance": 0.014132
+    },
+    {
+      "feature": "ema_20_50_spread_atr",
+      "importance": 0.014081
+    },
+    {
+      "feature": "realized_vol_10",
+      "importance": 0.013857
+    },
+    {
+      "feature": "tf_1h_rsi",
+      "importance": 0.013718
+    },
+    {
+      "feature": "hour_cos",
+      "importance": 0.013698
+    },
+    {
+      "feature": "resistance_zone_dist_atr",
+      "importance": 0.013578
+    },
+    {
+      "feature": "macd_hist_atr",
+      "importance": 0.013449
+    },
+    {
+      "feature": "body_size_atr",
+      "importance": 0.012971
+    },
+    {
+      "feature": "support_zone_dist_atr",
+      "importance": 0.012688
+    }
+  ]
+}

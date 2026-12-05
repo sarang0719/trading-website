@@ -1,0 +1,89 @@
+{
+  "initial_capital": 10000.0,
+  "cash": 10000.0,
+  "realized_pnl": 0.0,
+  "open_positions": {},
+  "closed_trades": [],
+  "signal_history": [
+    {
+      "signal_id": "cec2ad8c-dd4",
+      "symbol": "BTCUSDT",
+      "timeframe": "1m",
+      "signal": "NO TRADE",
+      "predicted_prob": 0.3619,
+      "probabilities": {
+        "buy": 0.3619,
+        "sell": 0.3131,
+        "no_trade": 0.325
+      },
+      "market_regime": "uncertain",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "spread": 0.01,
+      "model_version": "hybrid-v2-20261203113433",
+      "timestamp": "2026-12-03T07:14:00+00:00",
+      "status": "RECORDED"
+    },
+    {
+      "signal_id": "ad8d548f-d00",
+      "symbol": "BTCUSDT",
+      "timeframe": "1m",
+      "signal": "NO TRADE",
+      "predicted_prob": 0.4141,
+      "probabilities": {
+        "buy": 0.4141,
+        "sell": 0.3189,
+        "no_trade": 0.267
+      },
+      "market_regime": "strong_downtrend",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "spread": 0.01,
+      "model_version": "hybrid-v2-20261203193858",
+      "timestamp": "2026-12-03T19:31:00+00:00",
+      "status": "RECORDED"
+    },
+    {
+      "signal_id": "67d0e8cf-d41",
+      "symbol": "BTCUSDT",
+      "timeframe": "1m",
+      "signal": "NO TRADE",
+      "predicted_prob": 0.4011,
+      "probabilities": {
+        "buy": 0.356,
+        "sell": 0.4011,
+        "no_trade": 0.2429
+      },
+      "market_regime": "uncertain",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "spread": 0.01,
+      "model_version": "hybrid-v2-20261204085525",
+      "timestamp": "2026-12-04T08:57:00+00:00",
+      "status": "RECORDED"
+    },
+    {
+      "signal_id": "c9ef46db-bdf",
+      "symbol": "BTCUSDT",
+      "timeframe": "5m",
+      "signal": "NO TRADE",
+      "predicted_prob": 0.5353,
+      "probabilities": {
+        "buy": 0.4646,
+        "sell": 0.5353,
+        "no_trade": 0.0001
+      },
+      "market_regime": "high_volatility",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "spread": 0.01,
+      "model_version": "hybrid-v2-20261204085638",
+      "timestamp": "2026-12-04T08:50:00+00:00",
+      "status": "RECORDED"
+    }
+  ]
+}
