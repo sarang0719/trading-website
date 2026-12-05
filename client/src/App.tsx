@@ -14,6 +14,7 @@ const HomeGate = React.lazy(() => import("@/pages/HomeGate"));
 const AppIndex = React.lazy(() => import("@/pages/AppIndex"));
 const Watchlists = React.lazy(() => import("@/pages/Watchlists"));
 const WatchlistDetail = React.lazy(() => import("@/pages/WatchlistDetail"));
+const QuotexOtc = React.lazy(() => import("@/pages/QuotexOtc"));
 const Markets = React.lazy(() => import("@/pages/Markets"));
 const Orders = React.lazy(() => import("@/pages/Orders"));
 const PortfolioPage = React.lazy(() => import("@/pages/Portfolio"));
@@ -52,10 +53,12 @@ function Router() {
         <Route path="/app/watchlists" component={Watchlists} />
         <Route path="/app/watchlists/:id" component={WatchlistDetail} />
         <Route path="/app/markets" component={Markets} />
+        <Route path="/app/markets/quotex-btc-otc" component={QuotexOtc} />
         <Route path="/app/markets/:id" component={MarketDetail} />
 
         {/* Direct Route Aliases (Fixes 404 when navigating directly) */}
         <Route path="/markets" component={Markets} />
+        <Route path="/markets/quotex-btc-otc" component={QuotexOtc} />
         <Route path="/markets/:id" component={MarketDetail} />
         <Route path="/market/:id" component={MarketDetail} />
         <Route path="/trade/:id" component={MarketDetail} />

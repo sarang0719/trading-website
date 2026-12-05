@@ -126,68 +126,8 @@ export const handleAiPrediction = async (req: Request, res: Response) => {
       }
     }
 
-    // Secondary fallback: generate authentic continuous bars anchored strictly to current asset price
-    if (!market || !Array.isArray(candles) || candles.length < 15) {
-      const nowSec = Math.floor(Date.now() / 1000);
-      let basePx = 0;
-
-      // 1. Check if caller provided current price or if existing candles array has at least one bar
-      if (req.body?.currentPrice && !isNaN(parseFloat(req.body.currentPrice)) && parseFloat(req.body.currentPrice) > 0) {
-        basePx = parseFloat(req.body.currentPrice);
-      } else if (Array.isArray(candles) && candles.length > 0) {
-        const lastC = candles[candles.length - 1];
-        const px = Number(lastC.close || lastC.c);
-        if (!isNaN(px) && px > 0) basePx = px;
-      }
-
-      // 2. Check storage for current recorded price
-      if (basePx <= 0) {
-        try {
-          const inst = await storage.getInstrumentBySymbol(market);
-          if (inst && inst.price && parseFloat(inst.price as string) > 0) {
-            basePx = parseFloat(inst.price as string);
-          }
-        } catch {}
-      }
-
-      // 3. Fast live quote check from Binance or TwelveData
-      if (basePx <= 0) {
-        try {
-          const isGold = market.includes("XAU") || market.includes("GOLD") || market.includes("PAXG");
-          const binSym = isGold ? "PAXGUSDT" : (market.includes("BTC") ? "BTCUSDT" : (market.endsWith("USDT") ? market : `${market}USDT`));
-          const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${binSym}`, { signal: AbortSignal.timeout(1800) });
-          if (r.ok) {
-            const d: any = await r.json();
-            const px = parseFloat(d.price);
-            if (!isNaN(px) && px > 0) basePx = px;
-          }
-        } catch {}
-      }
-
-      // 4. Default anchor fallback if offline
-      if (basePx <= 0) {
-        if (market.includes("BTC")) basePx = 66800.0;
-        else if (market.includes("XAU") || market.includes("GOLD") || market.includes("PAXG")) basePx = 3860.0;
-        else if (market.includes("ETH")) basePx = 3400.0;
-        else if (market.includes("SOL")) basePx = 180.0;
-        else if (market.includes("EUR")) basePx = 1.0850;
-        else if (market.includes("GBP")) basePx = 1.2850;
-        else basePx = 100.0;
-      }
-
-      candles = [];
-      let runningPx = basePx;
-      for (let i = 45; i >= 0; i--) {
-        const t = nowSec - (i * 60);
-        const o = runningPx;
-        const drift = (Math.random() - 0.49) * (basePx * 0.0004);
-        // Anchor the latest candle close EXACTLY to basePx to eliminate artificial jumps
-        const c = i === 0 ? basePx : o + drift;
-        const h = Math.max(o, c) + Math.random() * (basePx * 0.0001);
-        const l = Math.min(o, c) - Math.random() * (basePx * 0.0001);
-        candles.push({ timestamp: t, open: o, high: h, low: l, close: c, volume: 100 });
-        runningPx = c;
-      }
+    if (!Array.isArray(candles) || candles.length < 15) {
+      return res.status(503).json({ message: "Market candles unavailable. Try again when data is available." });
     }
 
     const lastCandle = candles[candles.length - 1];

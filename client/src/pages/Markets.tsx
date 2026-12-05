@@ -38,6 +38,7 @@ const CATEGORIES = [
   { id: "ALL", label: "BTC & Gold (XAUUSD)" },
   { id: "CRYPTO", label: "BTCUSD" },
   { id: "COMMODITIES", label: "XAUUSD (Gold)" },
+  { id: "OTC", label: "Quotex OTC" },
 ];
 
 export default function Markets() {
@@ -198,6 +199,9 @@ export default function Markets() {
     });
   }, [instruments.data, activeCategory, q]);
 
+  const showQuotex = activeCategory !== "COMMODITIES" &&
+    "quotex bitcoin (otc) btc otc btc/otc btc-otc".includes(q.trim().toLowerCase());
+
   // Sort by name or top gainers
   const topGainers = useMemo(() => {
     return [...filtered].sort((a, b) => {
@@ -242,6 +246,17 @@ export default function Markets() {
         </div>
       </div>
 
+      {showQuotex && (
+          <Link href="/app/markets/quotex-btc-otc"
+            className="mb-6 flex items-center gap-3 rounded-2xl border bg-card p-4 hover:border-primary focus-visible:outline-primary">
+            <CandlestickChart className="h-5 w-5 text-primary" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Quotex Bitcoin (OTC)</p>
+              <p className="text-sm text-muted-foreground">1-minute forecasts · CSV paper testing</p>
+            </div>
+          </Link>
+        )}
+
       {/* Top Gainers Highlight */}
       {q === "" && activeCategory === "ALL" && !instruments.isLoading && topGainers.length > 0 && (
         <div className="mb-6">
@@ -270,6 +285,7 @@ export default function Markets() {
       )}
 
       {/* Main Grid */}
+      {!(showQuotex && (activeCategory === "OTC" || (q.trim() && filtered.length === 0))) && (
       <div className="glass rounded-3xl border border-border/60 p-4 sm:p-5 shadow-luxe min-h-[500px]">
         {instruments.isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -388,6 +404,7 @@ export default function Markets() {
           </div>
         )}
       </div>
+      )}
 
       <OrderTicketDialog open={ticketOpen} onOpenChange={setTicketOpen} defaultPortfolioId={1} defaultInstrument={ticketInstrument ?? undefined} />
     </AppShell>

@@ -10,8 +10,8 @@ from model import train_model
 def prepare_target(df: pd.DataFrame, k_factor: float = 0.20, horizon_bars: int = 3) -> pd.DataFrame:
     """
     True Next-Candle Profit-Aligned Target Formulation:
-    1 = BUY / CALL (Next candle closes GREEN / above open & current close)
-    2 = SELL / PUT (Next candle closes RED / below open & current close)
+    1 = BUY / CALL (Next candle closes above its open)
+    2 = SELL / PUT (Next candle closes below its open)
 
     Uses genuine realized next-candle outcome (no trend-heuristic label corruption)
     with ATR-normalized body magnitude weighting so tiny doji noise has low weight
@@ -23,7 +23,6 @@ def prepare_target(df: pd.DataFrame, k_factor: float = 0.20, horizon_bars: int =
     c1 = df['close'].shift(-1)
 
     next_body = (c1 - o1) / np.maximum(o1, 1e-6)
-    next_close_ret = (c1 - curr_close) / np.maximum(curr_close, 1e-6)
 
     atr = df['ATR'] if 'ATR' in df.columns else (df['high'] - df['low'])
     atr_pct = np.maximum(atr / np.maximum(curr_close, 1e-6), 1e-6)
@@ -33,7 +32,7 @@ def prepare_target(df: pd.DataFrame, k_factor: float = 0.20, horizon_bars: int =
     target = np.where(is_green, 1, 2)
 
     df['target'] = target
-    df['future_return'] = next_close_ret
+    df['future_return'] = next_body
 
     # Sample weights: emphasize clean directional candles, suppress tiny doji chop,
     # and apply strong recency weighting so current regime dominates.

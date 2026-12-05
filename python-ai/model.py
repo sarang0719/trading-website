@@ -15,7 +15,7 @@ from sklearn.ensemble import (
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, FunctionTransformer
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, log_loss
 try:
     from lightgbm import LGBMClassifier
 except Exception:
@@ -50,10 +50,14 @@ class TemperatureScaledEnsemble:
 
     def predict_proba(self, X: Any) -> np.ndarray:
         probs = np.asarray(self.estimator.predict_proba(X), dtype=float)
-        if abs(self.temperature - 1.0) < 1e-4 or probs.shape[1] != 2:
+        return self.scale_probabilities(probs, self.temperature)
+
+    @staticmethod
+    def scale_probabilities(probs: np.ndarray, temperature: float) -> np.ndarray:
+        if abs(temperature - 1.0) < 1e-4 or probs.shape[1] != 2:
             return probs
         p1 = np.clip(probs[:, 1], 1e-6, 1.0 - 1e-6)
-        logits = np.log(p1 / (1.0 - p1)) / self.temperature
+        logits = np.log(p1 / (1.0 - p1)) / temperature
         scaled_p1 = 1.0 / (1.0 + np.exp(-np.clip(logits, -12.0, 12.0)))
         return np.column_stack([1.0 - scaled_p1, scaled_p1])
 
@@ -168,7 +172,7 @@ def train_model(
     - Target Classes: 0 (NO_TRADE), 1 (BUY), 2 (SELL)
     - Walk-forward temporal train/test split (75/25)
     - Soft-voting ensemble of HistGradientBoosting, ExtraTrees, and RandomForest
-    - Calibrated probabilities via Platt scaling
+    - Calibrated probabilities via temperature scaling on chronological calibration data
     - Saves model checkpoint with compression and metadata JSON
     """
     excluded = [
@@ -189,9 +193,12 @@ def train_model(
     # 62% base ensemble fit | 16% probability calibration | 22% strictly unseen OOS evaluation
     train_end = int(len(X) * 0.62)
     cal_end = int(len(X) * 0.78)
-    X_train, X_cal, X_test = X.iloc[:train_end], X.iloc[train_end:cal_end], X.iloc[cal_end:]
-    y_train, y_cal, y_test = y.iloc[:train_end], y.iloc[train_end:cal_end], y.iloc[cal_end:]
-    w_train = sample_weight[:train_end] if sample_weight is not None else None
+    # Each label uses the following candle. Purge the boundary row in each fit partition.
+    train_stop = train_end - 1
+    cal_stop = cal_end - 1
+    X_train, X_cal, X_test = X.iloc[:train_stop], X.iloc[train_end:cal_stop], X.iloc[cal_end:]
+    y_train, y_cal, y_test = y.iloc[:train_stop], y.iloc[train_end:cal_stop], y.iloc[cal_end:]
+    w_train = sample_weight[:train_stop] if sample_weight is not None else None
 
     # 1. Shallow Regularized Gradient Boosting (prevents 1m/5m noise overfitting)
     m1 = HistGradientBoostingClassifier(
@@ -297,17 +304,30 @@ def train_model(
 
     ensemble.fit(X_train, y_train, sample_weight=w_train)
 
-    # Zero-bias selective calibration on unseen calibration fold (only top ~4% true high-edge setups reach >=60%)
+    # Fit probability sharpness and select the cutoff on calibration outcomes only.
     temperature = 1.0
-    if len(X_cal) >= 100 and len(getattr(ensemble, 'classes_', [])) == 2:
-        cal_probs = ensemble.predict_proba(X_cal)
-        cal_conf = np.max(cal_probs, axis=1)
-        q_high = float(np.quantile(cal_conf, 0.96))
-        if q_high > 0.505:
-            logit_q = float(np.log(q_high / (1.0 - q_high)))
-            logit_target = float(np.log(0.615 / (1.0 - 0.615)))
-            temperature = float(np.clip(logit_q / logit_target, 0.30, 1.25))
+    raw_cal_probs = ensemble.predict_proba(X_cal)
+    if len(X_cal) >= 100 and len(ensemble.classes_) == 2 and y_cal.isin(ensemble.classes_).all():
+        temperature = min(
+            [1.0, *np.geomspace(0.3, 4.0, 24)],
+            key=lambda value: log_loss(
+                y_cal, TemperatureScaledEnsemble.scale_probabilities(raw_cal_probs, value),
+                labels=ensemble.classes_,
+            ),
+        )
     final_model: Any = TemperatureScaledEnsemble(ensemble, temperature=temperature)
+    cal_probs = TemperatureScaledEnsemble.scale_probabilities(raw_cal_probs, temperature)
+    cal_conf = np.max(cal_probs, axis=1)
+    cal_preds = final_model.classes_[np.argmax(cal_probs, axis=1)]
+    opt_threshold = 0.56
+    best_cal_accuracy = -1.0
+    for threshold in [0.56, 0.58, 0.60, 0.62, 0.64]:
+        mask = (cal_conf >= threshold) & (cal_preds != CLASS_NO_TRADE)
+        if np.sum(mask) >= max(20, int(len(y_cal) * 0.02)):
+            score = accuracy_score(y_cal.values[mask], cal_preds[mask])
+            if score > best_cal_accuracy:
+                best_cal_accuracy = score
+                opt_threshold = threshold
 
     # Out-of-sample evaluation on strictly unseen tail
     test_preds = final_model.predict(X_test)
@@ -325,24 +345,16 @@ def train_model(
     buy_prec = float(np.mean(y_test.values[buy_mask] == CLASS_BUY)) if np.sum(buy_mask) > 0 else 0.0
     sell_prec = float(np.mean(y_test.values[sell_mask] == CLASS_SELL)) if np.sum(sell_mask) > 0 else 0.0
 
-    # Calculate real empirical high-conviction win rate across thresholds
+    # Evaluate the fixed threshold once on the unseen tail.
     max_test_probs = np.max(test_probs, axis=1)
-    confident_acc = accuracy
-    opt_threshold = 0.56
-    for t_val in [0.56, 0.58, 0.60, 0.62, 0.64]:
-        c_mask = max_test_probs >= t_val
-        if np.sum(c_mask) >= max(20, int(len(y_test) * 0.02)):
-            c_acc = float(accuracy_score(y_test.values[c_mask], test_preds[c_mask]))
-            if c_acc > confident_acc:
-                confident_acc = c_acc
-                opt_threshold = t_val
+    active_mask = (test_preds != CLASS_NO_TRADE) & (max_test_probs >= opt_threshold)
+    signal_count = int(np.sum(active_mask))
+    confident_acc = float(np.mean(y_test.values[active_mask] == test_preds[active_mask])) if signal_count else 0.0
 
-    # Calculate empirical profit factor and win rate on unseen forward bars
     profit_factor = 1.0
     profit_ratio = round(confident_acc * 100.0, 2)
     if 'future_return' in df.columns:
         test_returns = df['future_return'].iloc[cal_end:].to_numpy()
-        active_mask = (test_preds != CLASS_NO_TRADE) & (max_test_probs >= opt_threshold)
         trade_pnl = np.where(
             active_mask,
             np.where(test_preds == CLASS_BUY, test_returns, -test_returns),
@@ -355,11 +367,6 @@ def train_model(
         elif gains > 0:
             profit_factor = 9.99
 
-        if np.sum(active_mask) > 0:
-            win_count = int(np.sum(y_test.values[active_mask] == test_preds[active_mask]))
-            tot_count = int(np.sum(active_mask))
-            profit_ratio = round((win_count / tot_count) * 100.0, 2)
-
     metadata: Dict[str, Any] = {
         "model_version": f"{model_name}_v4_calibrated",
         "model_name": model_name,
@@ -368,6 +375,8 @@ def train_model(
         "train_samples": len(X_train),
         "cal_samples": len(X_cal),
         "test_samples": len(X_test),
+        "test_signals": signal_count,
+        "temperature": float(temperature),
         "out_of_sample_accuracy": round(accuracy * 100.0, 2),
         "profit_accuracy": round(confident_acc * 100.0, 2),
         "profit_ratio": profit_ratio,
