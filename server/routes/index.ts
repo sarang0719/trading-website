@@ -5,6 +5,7 @@ import { requestLogger } from "../middleware/logging";
 import { storage } from "../storage";
 
 import marketDataRouter, { metalPriceCache, marketDataCache, fetchBinanceKlinesFast } from "./market-data.routes";
+import nexdeveRouter from "./nexdeve.routes";
 import aiRouter, { handleAiPrediction } from "./ai.routes";
 import aiV2Router from "./ai-v2.routes";
 import ordersRouter from "./orders.routes";
@@ -42,6 +43,7 @@ export async function registerRoutes(
 
   // 4. Domain-Driven Modular Routers
   app.use(marketDataRouter);
+  app.use(nexdeveRouter);
   app.use(aiRouter);
   app.use(aiV2Router);
   app.use(ordersRouter);

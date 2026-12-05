@@ -18,14 +18,22 @@ export default function QuotexOtc() {
     event.preventDefault();
     setError("");
     setResult(undefined);
-    if (!file) return;
-    if (file.size > maxOtcCsvBytes) {
+    if (file && file.size > maxOtcCsvBytes) {
       setError("Choose a CSV no larger than 5 MB.");
       return;
     }
     setBusy(true);
     try {
-      setResult(forecastQuotex(parseQuotexCandles(await file.text()), Number(payout) / 100));
+      let csv: string;
+      if (file) {
+        csv = await file.text();
+      } else {
+        const response = await fetch("/api/markets/quotex-btc-otc/history");
+        const payload = await response.json();
+        if (!response.ok || typeof payload.csv !== "string") throw Error(payload.message || "NexDeve is unavailable.");
+        csv = payload.csv;
+      }
+      setResult(forecastQuotex(parseQuotexCandles(csv), Number(payout) / 100));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read candle history.");
     } finally {
@@ -44,13 +52,13 @@ export default function QuotexOtc() {
         <form onSubmit={analyze} className="space-y-4 rounded-2xl border bg-card p-5">
           <h2 className="text-lg font-semibold">Candle history</h2>
           <p className="text-sm text-muted-foreground">
-            Upload at least {minimumOtcCandles} consecutive closed Quotex BTC/OTC candles in ascending order.
+            Load history from NexDeve or upload at least {minimumOtcCandles} consecutive closed Quotex BTC/OTC candles in ascending order.
             Use a CSV with <code>timestamp,close</code> and a candle close time in ISO 8601 with a time zone,
             Unix seconds, or Unix milliseconds. The file stays in your browser.
           </p>
           <label className="block space-y-1 text-sm">
             <span>Quotex candle CSV</span>
-            <Input type="file" accept=".csv,text/csv" required disabled={busy}
+            <Input type="file" accept=".csv,text/csv" disabled={busy}
               onChange={event => { setFile(event.target.files?.[0]); setResult(undefined); setError(""); }} />
           </label>
           <label className="block space-y-1 text-sm">
@@ -58,12 +66,12 @@ export default function QuotexOtc() {
             <Input type="number" min="0.01" max="100" step="0.01" required value={payout} disabled={busy}
               onChange={event => { setPayout(event.target.value); setResult(undefined); setError(""); }} />
           </label>
-          <Button type="submit" disabled={busy}>{busy ? "Analyzing…" : "Analyze history"}</Button>
+          <Button type="submit" disabled={busy}>{busy ? "Analyzing…" : file ? "Analyze history" : "Load from NexDeve"}</Button>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </form>
         <section aria-live="polite" className="space-y-3 rounded-2xl border bg-card p-5">
           <h2 className="text-lg font-semibold">Forecast and backtest</h2>
-          {!result ? <p className="text-sm text-muted-foreground">Upload candle history to generate a forecast.</p> : (
+          {!result ? <p className="text-sm text-muted-foreground">Load candle history to generate a forecast.</p> : (
             <>
               <p className="text-sm">Forecast ending {new Date(result.forecastEnds).toLocaleString()}</p>
               <p className="text-sm text-muted-foreground">Forecast time is based on the last candle in the file.</p>
